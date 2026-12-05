@@ -4,7 +4,7 @@ from datetime import datetime
 from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
-from storage import get_all_articles, save_articles
+from database import get_all_articles, save_articles
 
 HEADERS = {
     "User-Agent": (

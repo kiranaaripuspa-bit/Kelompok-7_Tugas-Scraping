@@ -1,8 +1,8 @@
 import pandas as pd
 import streamlit as st
-from auth import init_auth_db, register_user, verify_login
-from detik_scraper import run_scraper
-from storage import get_all_articles
+from login import init_auth_db, register_user, verify_login
+from scraping import run_scraper
+from database import get_all_articles
 
 st.set_page_config(
     page_title="Kelompok 7 • detikcom Scraper Dashboard",
@@ -11,6 +11,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# Inisialisasi tabel autentikasi dari modul login.py
 init_auth_db()
 
 CUSTOM_CSS = """
@@ -104,7 +105,7 @@ def show_login_page() -> None:
         st.markdown(
             """
             <div class="hero-banner">
-                <span class="badge-pill">KELOMPOK 7 • DATA SCRAPING</span>
+                <span class="badge-pill">KELOMPOK 7 • LOGIN & SCRAPING</span>
                 <h1>Portal Akses Dashboard</h1>
                 <p>Login atau daftar akun baru untuk mengakses data berita detikcom.</p>
             </div>
@@ -168,8 +169,8 @@ def show_dashboard_page() -> None:
         st.markdown("### Kelompok 7")
         st.caption(f"Pengguna aktif: **{st.session_state.username}**")
         st.divider()
-        st.markdown("**Navigasi Cepat**")
-        st.markdown("- Ambil data baru dari detikcom\n- Filter & cari berita tersimpan\n- Unduh hasil ke CSV")
+        st.markdown("**Modul Aplikasi**")
+        st.markdown("- `login.py` • Autentikasi pengguna\n- `scraping.py` • Pengambilan data detikcom\n- `database.py` • Penyimpanan SQLite\n- `dashboard.py` • Tampilan & filter")
         st.divider()
         if st.button("Keluar (Logout)", use_container_width=True):
             st.session_state.logged_in = False
@@ -179,9 +180,9 @@ def show_dashboard_page() -> None:
     st.markdown(
         f"""
         <div class="hero-banner">
-            <span class="badge-pill">KELOMPOK 7 • LIVE DATABASE</span>
+            <span class="badge-pill">KELOMPOK 7 • DATABASE DASHBOARD</span>
             <h1>Dashboard Data Scraping detikcom</h1>
-            <p>Kelola, cari, baca, dan ekspor data berita yang tersimpan di SQLite • User: <strong>{st.session_state.username}</strong></p>
+            <p>Kelola, cari, baca, dan ekspor data berita yang tersimpan di database • User: <strong>{st.session_state.username}</strong></p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -204,7 +205,7 @@ def show_dashboard_page() -> None:
             run_btn = st.form_submit_button("Jalankan Scraper", use_container_width=True)
 
     if run_btn:
-        with st.spinner("Mengambil artikel dari detikcom dan menyimpan ke SQLite..."):
+        with st.spinner("Menjalankan scraping dari detikcom dan menyimpan ke database..."):
             summary = run_scraper(index_url=index_url.strip(), limit=int(limit), delay=1.0)
         st.success(
             f"Selesai! Ditemukan: **{summary['ditemukan']}** • "
