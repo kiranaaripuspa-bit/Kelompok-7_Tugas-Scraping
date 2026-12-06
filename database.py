@@ -138,9 +138,7 @@ def export_to_csv(csv_path: str = os.path.join("data", "detik_articles.csv"),
     print(f"[OK] {len(articles)} artikel diekspor ke {csv_path}")
     return len(articles)
 
-
-if __name__ == "__main__":
-    def search_articles(keyword: str, db_path: str = DB_PATH) -> list[dict]:
+def search_articles(keyword: str, db_path: str = DB_PATH) -> list[dict]:
     """Mencari artikel yang judulnya mengandung kata kunci."""
     init_db(db_path)
     try:
@@ -159,5 +157,19 @@ if __name__ == "__main__":
         print(f"[ERROR] Gagal mencari artikel: {exc}")
         return []
     return [dict(row) for row in rows]
+
+def delete_article(url: str, db_path: str = DB_PATH) -> bool:
+    """Menghapus satu artikel berdasarkan URL. Return True jika ada yang terhapus."""
+    init_db(db_path)
+    try:
+        with sqlite3.connect(db_path) as conn:
+            cursor = conn.execute("DELETE FROM articles WHERE url = ?", (url,))
+            conn.commit()
+            return cursor.rowcount > 0
+    except sqlite3.Error as exc:
+        print(f"[ERROR] Gagal menghapus artikel: {exc}")
+        return False
+        
+if __name__ == "__main__":
     # Tes cepat: jalankan `python database.py`
     print("Total artikel di DB:", count_articles())
