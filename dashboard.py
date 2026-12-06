@@ -1,5 +1,6 @@
 
 import re
+import json
 import threading
 import pandas as pd
 import streamlit as st
@@ -50,24 +51,16 @@ CHANNEL_URLS = {
 CUSTOM_CSS = """
 <style>
 
-/* FONT MODERN */
 @import url(
     'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap'
 );
 
-html,
-body,
-[class*="css"],
-.stApp,
-button,
-input,
-textarea,
-select {
+html, body, [class*="css"], .stApp,
+button, input, textarea, select {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont,
-                 'SF Pro Display', 'Segoe UI', sans-serif !important;
+    'SF Pro Display', 'Segoe UI', sans-serif !important;
 }
 
-/* BACKGROUND */
 .stApp {
     background: linear-gradient(
         135deg,
@@ -78,7 +71,6 @@ select {
     color: #26354A;
 }
 
-/* SIDEBAR */
 section[data-testid="stSidebar"] {
     background: linear-gradient(
         180deg,
@@ -88,10 +80,8 @@ section[data-testid="stSidebar"] {
     border-right: 1px solid #e2e8f0;
 }
 
-/* SIDEBAR FONT */
 section[data-testid="stSidebar"] * {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont,
-                 'SF Pro Display', 'Segoe UI', sans-serif !important;
+    font-family: 'Inter', sans-serif !important;
 }
 
 section[data-testid="stSidebar"] h1 {
@@ -105,7 +95,6 @@ section[data-testid="stSidebar"] h3 {
     font-weight: 700 !important;
 }
 
-/* HERO */
 .hero {
     background: linear-gradient(
         120deg,
@@ -132,10 +121,8 @@ section[data-testid="stSidebar"] h3 {
     color: #EAF2FF !important;
     font-size: 14px !important;
     font-weight: 500 !important;
-    letter-spacing: 0.1px;
 }
 
-/* SECTION TITLE */
 .section-title {
     color: #173B70;
     font-size: 22px;
@@ -145,29 +132,17 @@ section[data-testid="stSidebar"] h3 {
     margin-bottom: 15px;
 }
 
-/* GENERAL HEADINGS */
 h1, h2, h3, h4 {
     font-family: 'Inter', sans-serif !important;
     font-weight: 800 !important;
     letter-spacing: -0.6px;
 }
 
-/* BODY TEXT */
-p, label, span, div {
-    font-family: 'Inter', sans-serif;
-}
-
-/* BUTTON */
 .stButton > button {
-    background: linear-gradient(
-        120deg,
-        #245A9C,
-        #6879BD
-    );
-    color: white;
+    background: linear-gradient(120deg, #245A9C, #6879BD);
+    color: white !important;
     border-radius: 10px;
     border: none;
-    font-family: 'Inter', sans-serif !important;
     font-size: 14px !important;
     font-weight: 700 !important;
     min-height: 43px;
@@ -175,37 +150,35 @@ p, label, span, div {
 }
 
 .stButton > button:hover {
-    background: linear-gradient(
-        120deg,
-        #173B70,
-        #514F9E
-    );
-    color: white;
+    background: linear-gradient(120deg, #173B70, #514F9E);
+    color: white !important;
     transform: translateY(-1px);
 }
 
-/* INPUT */
 .stTextInput input,
 .stNumberInput input,
-.stSelectbox div,
 .stTextArea textarea {
     font-family: 'Inter', sans-serif !important;
     font-size: 14px !important;
     border-radius: 9px;
+    color: #26354A !important;
+    background-color: #ffffff !important;
 }
 
-/* TABLE */
+.stTextInput input::placeholder {
+    color: #64748b !important;
+    opacity: 1 !important;
+}
+
 div[data-testid="stDataFrame"] {
     border-radius: 12px;
 }
 
-/* TABLE FONT */
 div[data-testid="stDataFrame"] * {
     font-family: 'Inter', sans-serif !important;
     font-size: 13px !important;
 }
 
-/* INFORMATION BOX */
 .info-box {
     background: rgba(255, 255, 255, 0.85);
     border-left: 5px solid #6879BD;
@@ -223,7 +196,6 @@ div[data-testid="stDataFrame"] * {
     line-height: 1.8;
 }
 
-/* METRIC */
 div[data-testid="stMetricLabel"] {
     font-weight: 600 !important;
 }
@@ -231,6 +203,34 @@ div[data-testid="stMetricLabel"] {
 div[data-testid="stMetricValue"] {
     font-weight: 800 !important;
     letter-spacing: -1px;
+}
+
+.comment-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #8176C9;
+    padding: 15px 18px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+}
+
+.comment-author {
+    color: #173B70;
+    font-size: 14px;
+    font-weight: 800;
+    margin-bottom: 5px;
+}
+
+.comment-body {
+    color: #344563;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.comment-time {
+    color: #64748b;
+    font-size: 11px;
+    margin-top: 8px;
 }
 
 </style>
@@ -322,7 +322,76 @@ def extract_id_detik(url):
 
 
 # ==================================================
-# 6. FUNGSI SCRAPING BACKGROUND
+# 6. MEMBACA DATA KOMENTAR
+# ==================================================
+
+def parse_comments(value):
+    """
+    Mengubah data komentar dari database menjadi list dictionary.
+    Mendukung format JSON string maupun list dictionary.
+    """
+
+    if value is None:
+        return []
+
+    if isinstance(value, float) and pd.isna(value):
+        return []
+
+    if isinstance(value, str):
+        value = value.strip()
+
+        if not value or value in ["[]", "null", "None"]:
+            return []
+
+        try:
+            value = json.loads(value)
+        except (json.JSONDecodeError, TypeError):
+            return []
+
+    if isinstance(value, dict):
+        value = value.get("comments") or value.get("items") or []
+
+    if not isinstance(value, list):
+        return []
+
+    cleaned_comments = []
+
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+
+        comment_text = (
+            item.get("comment")
+            or item.get("content")
+            or item.get("body")
+            or item.get("text")
+            or ""
+        )
+
+        if not str(comment_text).strip():
+            continue
+
+        cleaned_comments.append({
+            "author": str(
+                item.get("author")
+                or item.get("name")
+                or item.get("username")
+                or "Anonim"
+            ),
+            "comment": str(comment_text).strip(),
+            "time": str(
+                item.get("time")
+                or item.get("created_at")
+                or item.get("date")
+                or "-"
+            ),
+        })
+
+    return cleaned_comments
+
+
+# ==================================================
+# 7. FUNGSI SCRAPING BACKGROUND
 # ==================================================
 
 def scraping_worker(limit, stop_event, data):
@@ -342,29 +411,19 @@ def scraping_worker(limit, stop_event, data):
         data["current"] = nama_kanal
 
         try:
-
             summary = run_scraper(
                 index_url=index_url,
                 limit=int(limit),
                 delay=1.0,
             )
 
-            data["ditemukan"] += summary.get(
-                "ditemukan", 0
-            )
-
-            data["baru"] += summary.get(
-                "baru_tersimpan", 0
-            )
-
-            data["duplikat"] += summary.get(
-                "duplikat_dilewati", 0
-            )
+            data["ditemukan"] += summary.get("ditemukan", 0)
+            data["baru"] += summary.get("baru_tersimpan", 0)
+            data["duplikat"] += summary.get("duplikat_dilewati", 0)
 
             data["berhasil"].append(nama_kanal)
 
         except Exception as error:
-
             data["gagal"].append(
                 f"{nama_kanal}: {error}"
             )
@@ -380,7 +439,7 @@ def scraping_worker(limit, stop_event, data):
 
 
 # ==================================================
-# 7. HALAMAN LOGIN
+# 8. HALAMAN LOGIN
 # ==================================================
 
 def show_login_page():
@@ -474,7 +533,6 @@ def show_login_page():
                     )
 
                 else:
-
                     success, message = register_user(
                         new_user,
                         new_pass,
@@ -487,7 +545,7 @@ def show_login_page():
 
 
 # ==================================================
-# 8. HALAMAN DASHBOARD
+# 9. HALAMAN DASHBOARD
 # ==================================================
 
 def show_dashboard_page():
@@ -512,6 +570,7 @@ def show_dashboard_page():
             [
                 "Dashboard Utama",
                 "Data Berita",
+                "Data Komentar",
             ],
             label_visibility="collapsed",
         )
@@ -530,7 +589,6 @@ def show_dashboard_page():
 
         st.caption("Sumber data: Detik.com")
         st.caption("Kelompok 7")
-
 
     # AMBIL DATA DATABASE
     articles = get_all_articles()
@@ -552,6 +610,17 @@ def show_dashboard_page():
                 extract_id_detik
             )
 
+        if "comments_json" not in df.columns:
+            df["comments_json"] = "[]"
+
+        df["daftar_komentar"] = df["comments_json"].apply(
+            parse_comments
+        )
+
+        df["jumlah_komentar"] = df["daftar_komentar"].apply(
+            len
+        )
+
     else:
 
         df = pd.DataFrame(
@@ -564,12 +633,14 @@ def show_dashboard_page():
                 "scraped_at",
                 "url",
                 "content",
+                "comments_json",
+                "daftar_komentar",
+                "jumlah_komentar",
             ]
         )
 
-
     # ==================================================
-    # 9. DASHBOARD UTAMA
+    # 10. DASHBOARD UTAMA
     # ==================================================
 
     if page == "Dashboard Utama":
@@ -603,13 +674,48 @@ def show_dashboard_page():
                 <p>
                     <b>📌 Informasi Navigasi</b><br><br>
                     Untuk melihat seluruh berita yang telah dikumpulkan,
-                    silakan buka menu <b>Data Berita</b> pada navigasi
-                    di sebelah kiri. Kamu dapat mencari judul berita,
-                    melihat detail, dan mengunduh data dalam format CSV.
+                    silakan buka menu <b>Data Berita</b>.
+                    Untuk melihat komentar yang berhasil dikumpulkan,
+                    buka menu <b>Data Komentar</b>.
                 </p>
             </div>
             """,
             unsafe_allow_html=True,
+        )
+
+        # RINGKASAN DATA
+        jumlah_berita = len(df)
+
+        jumlah_komentar = (
+            int(df["jumlah_komentar"].sum())
+            if not df.empty else 0
+        )
+
+        artikel_berkomentar = (
+            int((df["jumlah_komentar"] > 0).sum())
+            if not df.empty else 0
+        )
+
+        st.markdown(
+            '<div class="section-title">Ringkasan Data</div>',
+            unsafe_allow_html=True,
+        )
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Total Berita",
+            jumlah_berita,
+        )
+
+        col2.metric(
+            "Total Komentar",
+            jumlah_komentar,
+        )
+
+        col3.metric(
+            "Berita dengan Komentar",
+            artikel_berkomentar,
         )
 
         st.markdown("---")
@@ -625,9 +731,8 @@ def show_dashboard_page():
         )
 
         st.caption(
-            "Catatan: Proses ini menjalankan pengumpulan berita "
-            "dari seluruh kanal secara otomatis. Tekan Stop Scraping "
-            "jika ingin menghentikan proses."
+            "Proses ini menjalankan pengumpulan berita "
+            "dari seluruh kanal secara otomatis."
         )
 
         limit = st.number_input(
@@ -685,7 +790,6 @@ def show_dashboard_page():
             )
 
             st.session_state.scraping_thread = worker
-
             worker.start()
 
             st.rerun()
@@ -790,9 +894,8 @@ def show_dashboard_page():
 
         show_scraping_progress()
 
-
     # ==================================================
-    # 10. HALAMAN DATA BERITA
+    # 11. HALAMAN DATA BERITA
     # ==================================================
 
     elif page == "Data Berita":
@@ -826,6 +929,7 @@ def show_dashboard_page():
             keyword = st.text_input(
                 "Cari Judul Berita",
                 placeholder="Masukkan kata kunci...",
+                key="search_berita",
             )
 
             filtered_df = df.copy()
@@ -868,24 +972,19 @@ def show_dashboard_page():
                 "id_artikel": st.column_config.TextColumn(
                     "ID Artikel Detik"
                 ),
-
                 "kanal": st.column_config.TextColumn(
                     "Kanal"
                 ),
-
                 "title": st.column_config.TextColumn(
                     "Judul Berita",
                     width="large",
                 ),
-
                 "published_at": st.column_config.TextColumn(
                     "Waktu Publikasi"
                 ),
-
                 "scraped_at": st.column_config.TextColumn(
                     "Waktu Scraping"
                 ),
-
                 "url": st.column_config.LinkColumn(
                     "URL Berita",
                     display_text="Buka Artikel ↗",
@@ -923,33 +1022,309 @@ def show_dashboard_page():
                 )
 
                 with st.expander(
-                    f"{id_tampil} | {row['title']}"
+                    f"{id_tampil} | {row.get('title', 'Tanpa Judul')}"
                 ):
 
                     st.write(
-                        f"**Kanal:** {row['kanal']}"
+                        f"**Kanal:** {row.get('kanal', '-')}"
                     )
 
                     st.write(
                         f"**Tanggal Publikasi:** "
-                        f"{row['published_at']}"
+                        f"{row.get('published_at', '-')}"
                     )
 
                     st.write(
                         f"**Waktu Scraping:** "
-                        f"{row['scraped_at']}"
+                        f"{row.get('scraped_at', '-')}"
                     )
 
                     st.markdown(
-                        f"**URL:** [Buka Artikel]({row['url']})"
+                        f"**URL:** [Buka Artikel]({row.get('url', '')})"
                     )
 
                     if "content" in row.index:
                         st.write(row["content"])
 
+                    st.markdown("---")
+                    st.subheader("💬 Komentar Berita")
+
+                    comments = row.get("daftar_komentar", [])
+
+                    st.write(
+                        f"Jumlah komentar: **{len(comments)}**"
+                    )
+
+                    if comments:
+
+                        for comment in comments:
+
+                            st.markdown(
+                                f"""
+                                <div class="comment-card">
+                                    <div class="comment-author">
+                                        {comment['author']}
+                                    </div>
+                                    <div class="comment-body">
+                                        {comment['comment']}
+                                    </div>
+                                    <div class="comment-time">
+                                        {comment['time']}
+                                    </div>
+                                </div>
+                                """,
+                                unsafe_allow_html=True,
+                            )
+
+                    else:
+
+                        st.info(
+                            "Belum ada komentar yang tersimpan "
+                            "untuk berita ini."
+                        )
+
+    # ==================================================
+    # 12. HALAMAN DATA KOMENTAR
+    # ==================================================
+
+    elif page == "Data Komentar":
+
+        st.markdown(
+            """
+            <div class="hero">
+                <h1>Data Komentar</h1>
+                <p>
+                    Kumpulan komentar dari artikel berita Detik.com
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        if df.empty:
+
+            st.info("Belum ada data berita di database.")
+
+        else:
+
+            # MENGGABUNGKAN KOMENTAR DARI SELURUH ARTIKEL
+            comment_rows = []
+
+            for _, row in df.iterrows():
+
+                comments = row.get("daftar_komentar", [])
+
+                for comment in comments:
+
+                    comment_rows.append({
+                        "id_artikel": row.get(
+                            "id_artikel", "-"
+                        ),
+                        "kanal": row.get("kanal", "-"),
+                        "judul_berita": row.get(
+                            "title", "-"
+                        ),
+                        "author": comment.get(
+                            "author", "Anonim"
+                        ),
+                        "comment": comment.get(
+                            "comment", ""
+                        ),
+                        "time": comment.get(
+                            "time", "-"
+                        ),
+                        "url": row.get("url", ""),
+                    })
+
+            comments_df = pd.DataFrame(comment_rows)
+
+            total_comments = len(comments_df)
+
+            st.markdown(
+                '<div class="section-title">Ringkasan Komentar</div>',
+                unsafe_allow_html=True,
+            )
+
+            col1, col2 = st.columns(2)
+
+            col1.metric(
+                "Total Komentar",
+                total_comments,
+            )
+
+            col2.metric(
+                "Artikel dengan Komentar",
+                comments_df["id_artikel"].nunique()
+                if not comments_df.empty else 0,
+            )
+
+            st.markdown("---")
+
+            if comments_df.empty:
+
+                st.info(
+                    "Belum ada komentar yang berhasil dikumpulkan. "
+                    "Jalankan scraping dan pastikan komentar tersimpan "
+                    "di database."
+                )
+
+            else:
+
+                st.markdown(
+                    '<div class="section-title">Pencarian Komentar</div>',
+                    unsafe_allow_html=True,
+                )
+
+                keyword = st.text_input(
+                    "Cari isi komentar atau nama pengguna",
+                    placeholder="Masukkan kata kunci...",
+                    key="search_komentar",
+                )
+
+                filtered_comments = comments_df.copy()
+
+                if keyword.strip():
+
+                    mask = (
+                        filtered_comments["comment"]
+                        .astype(str)
+                        .str.contains(
+                            keyword.strip(),
+                            case=False,
+                            na=False,
+                        )
+                        |
+                        filtered_comments["author"]
+                        .astype(str)
+                        .str.contains(
+                            keyword.strip(),
+                            case=False,
+                            na=False,
+                        )
+                    )
+
+                    filtered_comments = filtered_comments[mask]
+
+                st.write(
+                    f"Menampilkan **{len(filtered_comments)} komentar**"
+                )
+
+                # FILTER KANAL
+                kanal_options = sorted(
+                    filtered_comments["kanal"]
+                    .dropna()
+                    .unique()
+                    .tolist()
+                )
+
+                selected_kanal = st.selectbox(
+                    "Filter Kanal",
+                    ["Semua Kanal"] + kanal_options,
+                )
+
+                if selected_kanal != "Semua Kanal":
+
+                    filtered_comments = filtered_comments[
+                        filtered_comments["kanal"] == selected_kanal
+                    ]
+
+                # TABEL KOMENTAR
+                table_columns = [
+                    "id_artikel",
+                    "kanal",
+                    "judul_berita",
+                    "author",
+                    "comment",
+                    "time",
+                    "url",
+                ]
+
+                st.dataframe(
+                    filtered_comments[table_columns],
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "id_artikel": st.column_config.TextColumn(
+                            "ID Artikel"
+                        ),
+                        "kanal": st.column_config.TextColumn(
+                            "Kanal"
+                        ),
+                        "judul_berita": st.column_config.TextColumn(
+                            "Judul Berita",
+                            width="large",
+                        ),
+                        "author": st.column_config.TextColumn(
+                            "Nama Pengguna"
+                        ),
+                        "comment": st.column_config.TextColumn(
+                            "Isi Komentar",
+                            width="large",
+                        ),
+                        "time": st.column_config.TextColumn(
+                            "Waktu Komentar"
+                        ),
+                        "url": st.column_config.LinkColumn(
+                            "URL Berita",
+                            display_text="Buka Artikel ↗",
+                        ),
+                    },
+                )
+
+                # DOWNLOAD KOMENTAR
+                comment_csv = filtered_comments[
+                    table_columns
+                ].to_csv(
+                    index=False
+                ).encode("utf-8-sig")
+
+                st.download_button(
+                    "📥 Unduh Data Komentar (CSV)",
+                    data=comment_csv,
+                    file_name="detikscrape_data_komentar.csv",
+                    mime="text/csv",
+                )
+
+                # DETAIL KOMENTAR
+                st.markdown(
+                    '<div class="section-title">Detail Komentar</div>',
+                    unsafe_allow_html=True,
+                )
+
+                for _, comment in filtered_comments.iterrows():
+
+                    with st.expander(
+                        f"{comment['author']} | {comment['id_artikel']}"
+                    ):
+
+                        st.write(
+                            f"**Judul Berita:** "
+                            f"{comment['judul_berita']}"
+                        )
+
+                        st.write(
+                            f"**Kanal:** {comment['kanal']}"
+                        )
+
+                        st.write(
+                            f"**Nama Pengguna:** {comment['author']}"
+                        )
+
+                        st.write(
+                            f"**Waktu Komentar:** {comment['time']}"
+                        )
+
+                        st.write(
+                            f"**Isi Komentar:** {comment['comment']}"
+                        )
+
+                        st.markdown(
+                            f"[Buka Artikel Asli]({comment['url']})"
+                        )
+
 
 # ==================================================
-# 11. MENJALANKAN APLIKASI
+# 13. MENJALANKAN APLIKASI
 # ==================================================
 
 if not st.session_state.logged_in:
