@@ -140,5 +140,24 @@ def export_to_csv(csv_path: str = os.path.join("data", "detik_articles.csv"),
 
 
 if __name__ == "__main__":
+    def search_articles(keyword: str, db_path: str = DB_PATH) -> list[dict]:
+    """Mencari artikel yang judulnya mengandung kata kunci."""
+    init_db(db_path)
+    try:
+        with sqlite3.connect(db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                """
+                SELECT id, url, title, published_at, content, comments_json, scraped_at
+                FROM articles
+                WHERE title LIKE ?
+                ORDER BY id DESC
+                """,
+                (f"%{keyword.strip()}%",),
+            ).fetchall()
+    except sqlite3.Error as exc:
+        print(f"[ERROR] Gagal mencari artikel: {exc}")
+        return []
+    return [dict(row) for row in rows]
     # Tes cepat: jalankan `python database.py`
     print("Total artikel di DB:", count_articles())
