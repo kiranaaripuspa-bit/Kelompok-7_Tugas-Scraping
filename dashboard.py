@@ -5,13 +5,12 @@ from scraping import run_scraper
 from database import get_all_articles
 
 st.set_page_config(
-    page_title="Kelompok 7 • detikcom Scraper Dashboard",
+    page_title="WartaLens • Portal & Arsip Berita Terkini",
     page_icon="📰",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Inisialisasi tabel autentikasi dari modul login.py
 init_auth_db()
 
 CUSTOM_CSS = """
@@ -105,9 +104,9 @@ def show_login_page() -> None:
         st.markdown(
             """
             <div class="hero-banner">
-                <span class="badge-pill">KELOMPOK 7 • LOGIN & SCRAPING</span>
-                <h1>Portal Akses Dashboard</h1>
-                <p>Login atau daftar akun baru untuk mengakses data berita detikcom.</p>
+                <span class="badge-pill">WARTALENS • PORTAL BERITA</span>
+                <h1>Masuk ke WartaLens</h1>
+                <p>Akses koleksi artikel, pencarian topik, dan arsip berita terkini.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -120,18 +119,18 @@ def show_login_page() -> None:
             with st.form("login_form"):
                 username = st.text_input("Username", placeholder="Masukkan username")
                 password = st.text_input("Password", type="password", placeholder="Masukkan password")
-                submitted = st.form_submit_button("Masuk Dashboard", use_container_width=True)
+                submitted = st.form_submit_button("Masuk Dashboard", width="stretch")
 
             if submitted:
                 if verify_login(username, password):
                     st.session_state.logged_in = True
                     st.session_state.username = username.strip()
-                    st.success("Login berhasil! Mengarahkan ke dashboard...")
+                    st.success("Login berhasil! Mengarahkan ke halaman utama...")
                     st.rerun()
                 else:
                     st.error("Username atau password tidak sesuai.")
 
-            st.caption("Akun bawaan: **kelompok7** / **detik123** atau **dosen** / **nilai95**")
+            st.caption("Akun bawaan: **editor** / **wartalens123** atau **admin** / **admin123**")
 
         with tab_register:
             with st.form("register_form"):
@@ -149,7 +148,7 @@ def show_login_page() -> None:
                     type="password",
                     placeholder="Ketik ulang password",
                 )
-                reg_submitted = st.form_submit_button("Buat Akun", use_container_width=True)
+                reg_submitted = st.form_submit_button("Buat Akun", width="stretch")
 
             if reg_submitted:
                 if new_pass != confirm_pass:
@@ -166,13 +165,13 @@ def show_login_page() -> None:
 
 def show_dashboard_page() -> None:
     with st.sidebar:
-        st.markdown("### Kelompok 7")
+        st.markdown("### WartaLens")
         st.caption(f"Pengguna aktif: **{st.session_state.username}**")
         st.divider()
-        st.markdown("**Modul Aplikasi**")
-        st.markdown("- `login.py` • Autentikasi pengguna\n- `scraping.py` • Pengambilan data detikcom\n- `database.py` • Penyimpanan SQLite\n- `dashboard.py` • Tampilan & filter")
+        st.markdown("**Navigasi Cepat**")
+        st.markdown("- Sinkronisasi artikel terbaru\n- Filter kanal & kata kunci\n- Unduh arsip ke CSV")
         st.divider()
-        if st.button("Keluar (Logout)", use_container_width=True):
+        if st.button("Keluar (Logout)", width="stretch"):
             st.session_state.logged_in = False
             st.session_state.username = ""
             st.rerun()
@@ -180,61 +179,61 @@ def show_dashboard_page() -> None:
     st.markdown(
         f"""
         <div class="hero-banner">
-            <span class="badge-pill">KELOMPOK 7 • DATABASE DASHBOARD</span>
-            <h1>Dashboard Data Scraping detikcom</h1>
-            <p>Kelola, cari, baca, dan ekspor data berita yang tersimpan di database • User: <strong>{st.session_state.username}</strong></p>
+            <span class="badge-pill">WARTALENS • ARSIP & ANALITIK BERITA</span>
+            <h1>WartaLens — Pusat Arsip & Berita</h1>
+            <p>Kelola, cari, baca, dan ekspor koleksi artikel berita • User: <strong>{st.session_state.username}</strong></p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
     st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-    st.subheader("Ambil Data Baru")
+    st.subheader("Sinkronisasi Artikel Baru")
     with st.form("scrape_form"):
         c1, c2, c3 = st.columns([5, 2, 2])
         with c1:
             index_url = st.text_input(
-                "URL Indeks / Kanal detikcom",
+                "URL Indeks / Kanal Sumber",
                 value="https://news.detik.com/indeks",
             )
         with c2:
-            limit = st.number_input("Jumlah Berita", min_value=1, max_value=20, value=3, step=1)
+            limit = st.number_input("Jumlah Artikel", min_value=1, max_value=20, value=3, step=1)
         with c3:
             st.write("")
             st.write("")
-            run_btn = st.form_submit_button("Jalankan Scraper", use_container_width=True)
+            run_btn = st.form_submit_button("Sinkronkan Berita", width="stretch")
 
     if run_btn:
-        with st.spinner("Menjalankan scraping dari detikcom dan menyimpan ke database..."):
+        with st.spinner("Menyinkronkan artikel terbaru ke arsip database..."):
             summary = run_scraper(index_url=index_url.strip(), limit=int(limit), delay=1.0)
         st.success(
             f"Selesai! Ditemukan: **{summary['ditemukan']}** • "
             f"Baru tersimpan: **{summary['baru_tersimpan']}** • "
             f"Duplikat dilewati: **{summary['duplikat_dilewati']}** • "
-            f"Total di DB: **{summary['total_di_db']}**"
+            f"Total di arsip: **{summary['total_di_db']}**"
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
     articles = get_all_articles()
     if not articles:
-        st.info("Belum ada data di database. Klik **Jalankan Scraper** di atas untuk mengambil berita.")
+        st.info("Belum ada artikel di arsip. Klik **Sinkronkan Berita** di atas untuk memuat artikel terbaru.")
         return
 
     df = pd.DataFrame(articles)
     df["kanal"] = df["url"].apply(extract_kanal)
 
     m1, m2, m3 = st.columns(3)
-    m1.metric("Total Berita Tersimpan", len(df))
+    m1.metric("Total Artikel Tersimpan", len(df))
     m2.metric("Jumlah Kanal", df["kanal"].nunique())
-    m3.metric("Update Terakhir", str(df["scraped_at"].iloc[0]) if not df.empty else "-")
+    m3.metric("Pembaruan Terakhir", str(df["scraped_at"].iloc[0]) if not df.empty else "-")
 
     st.write("")
     st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-    st.subheader("Filter & Tabel Data")
+    st.subheader("Filter & Tabel Arsip")
 
     f1, f2 = st.columns([3, 1.5])
     with f1:
-        keyword = st.text_input("Cari judul atau isi berita", placeholder="Ketik kata kunci...")
+        keyword = st.text_input("Cari judul atau isi artikel", placeholder="Ketik kata kunci...")
     with f2:
         kanal_options = ["Semua Kanal"] + sorted(df["kanal"].unique().tolist())
         selected_kanal = st.selectbox("Filter Kanal", kanal_options)
@@ -251,7 +250,7 @@ def show_dashboard_page() -> None:
 
     st.dataframe(
         filtered_df[["id", "kanal", "title", "published_at", "scraped_at", "url"]],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -259,20 +258,20 @@ def show_dashboard_page() -> None:
     st.download_button(
         label="Unduh Data Terfilter (CSV)",
         data=csv_bytes,
-        file_name="kelompok7_detikcom.csv",
+        file_name="wartalens_arsip_berita.csv",
         mime="text/csv",
     )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    st.subheader("Pembaca Detail Berita")
+    st.subheader("Pembaca Detail Artikel")
     if filtered_df.empty:
-        st.warning("Tidak ada berita yang cocok dengan filter pencarian.")
+        st.warning("Tidak ada artikel yang cocok dengan filter pencarian.")
     else:
         for _, row in filtered_df.iterrows():
             with st.expander(f"[{row['id']}] [{row['kanal'].upper()}] {row['title']}"):
                 st.markdown(
                     f'<div class="article-meta">Tanggal Tayang: <strong>{row["published_at"]}</strong> • '
-                    f'Diambil: <strong>{row["scraped_at"]}</strong></div>',
+                    f'Diarsipkan: <strong>{row["scraped_at"]}</strong></div>',
                     unsafe_allow_html=True,
                 )
                 st.write(f"**Sumber URL:** {row['url']}")
