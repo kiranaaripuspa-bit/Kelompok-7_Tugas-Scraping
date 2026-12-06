@@ -1,6 +1,7 @@
-"""Modul scraper WartaLens: mengambil artikel dari kanal berita dan menyimpannya ke database."""
+"""Modul scraper WartaLens: mengambil artikel & komentar dari kanal berita dan menyimpannya ke database."""
 
 import json
+import re
 import threading
 import time
 from datetime import datetime
@@ -16,7 +17,8 @@ HEADERS = {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/124.0.0.0 Safari/537.36"
-    )
+    ),
+    "Referer": "https://www.detik.com/",
 }
 
 
@@ -29,6 +31,116 @@ def fetch_html(url: str, timeout: int = 15) -> str | None:
     except requests.RequestException as exc:
         print(f"[ERROR] Gagal mengambil {url}: {exc}")
         return None
+
+
+def extract_article_id(url: str) -> str | None:
+    """Mengambil ID numerik artikel dari pola /d-<id> pada URL detik.com."""
+    match = re.search(r"/d-(\d+)", url)
+    return match.group(1) if match else None
+
+
+def fetch_comments(soup: BeautifulSoup, url: str, timeout: int = 8) -> list[dict]:
+    """Mengambil komentar dari HTML statis atau endpoint komentar detik (jika tersedia)."""
+    comments: list[dict] = []
+
+    # 1. Coba ambil dari elemen komentar di HTML jika ada
+    comment_items = soup.select(
+        ".komentar-item, .comment__item, .list-komentar li, [class*='komentar__item'], [class*='comment-item']"
+    )
+    for item in comment_items:
+        author_el = item.find(
+            class_=lambda c: c and any(k in c.lower() for k in ["nama", "author", "user", "name"])
+        )
+        body_el = item.find(
+            class_=lambda c: c and any(k in c.lower() for k in ["isi", "body", "text", "konten", "comment"])
+        )
+        time_el = item.find(
+            class_=lambda c: c and any(k in c.lower() for k in ["waktu", "time", "date", "tgl"])
+        )
+
+        text = body_el.get_text(" ", strip=True) if body_el else ""
+        if not text:
+            continue
+
+        comments.append(
+            {
+                "author": author_el.get_text(" ", strip=True) if author_el else "Anonim",
+                "comment": text,
+                "time": time_el.get_text(" ", strip=True) if time_el else "-",
+            }
+        )
+
+    if comments:
+        return comments
+
+    # 2. Coba endpoint komentar detik berdasarkan ID artikel (fallback aman)
+    article_id = extract_article_id(url)
+    if not article_id:
+        return []
+
+    candidate_endpoints = [
+        f"https://comment.detik.com/v1/comments?id={article_id}&limit=20&page=1",
+        f"https://komentar.detik.com/api/comments?article_id={article_id}&limit=20",
+    ]
+
+    for api_url in candidate_endpoints:
+        try:
+            resp = requests.get(api_url, headers=HEADERS, timeout=timeout)
+            if resp.status_code != 200:
+                continue
+
+            payload = resp.json()
+            raw_list = (
+                payload.get("data")
+                or payload.get("comments")
+                or payload.get("result")
+                or (payload if isinstance(payload, list) else [])
+            )
+            if isinstance(raw_list, dict):
+                raw_list = raw_list.get("comments") or raw_list.get("items") or []
+
+            if not isinstance(raw_list, list) or not raw_list:
+                continue
+
+            for entry in raw_list:
+                if not isinstance(entry, dict):
+                    continue
+                body = (
+                    entry.get("comment")
+                    or entry.get("content")
+                    or entry.get("body")
+                    or entry.get("text")
+                    or ""
+                ).strip()
+                if not body:
+                    continue
+                author = (
+                    entry.get("name")
+                    or entry.get("author")
+                    or entry.get("username")
+                    or "Anonim"
+                )
+                created = (
+                    entry.get("created_at")
+                    or entry.get("date")
+                    or entry.get("time")
+                    or "-"
+                )
+                comments.append(
+                    {
+                        "author": str(author).strip(),
+                        "comment": body,
+                        "time": str(created).strip(),
+                    }
+                )
+
+            if comments:
+                return comments
+        except Exception:
+            # Komentar sering dimuat dinamis/terproteksi; jangan gagalkan scraping artikel
+            continue
+
+    return comments
 
 
 def collect_article_links(index_url: str, limit: int = 3) -> list[str]:
@@ -53,7 +165,7 @@ def collect_article_links(index_url: str, limit: int = 3) -> list[str]:
 
 
 def parse_article(url: str) -> dict | None:
-    """Mengekstrak judul, tanggal publikasi, dan isi artikel dari halaman berita."""
+    """Mengekstrak judul, tanggal publikasi, isi artikel, dan komentar dari halaman berita."""
     html = fetch_html(url)
     if not html:
         return None
@@ -83,7 +195,7 @@ def parse_article(url: str) -> dict | None:
     else:
         content = "-"
 
-    comments: list[str] = []
+    comments = fetch_comments(soup, url)
 
     return {
         "url": url,
