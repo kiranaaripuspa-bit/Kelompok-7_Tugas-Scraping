@@ -55,13 +55,39 @@ CUSTOM_CSS = """
     'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap'
 );
 
-html, body, [class*="css"], .stApp,
-button, input, textarea, select {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont,
-    'SF Pro Display', 'Segoe UI', sans-serif !important;
+/* ================================================
+   WARNA DASAR
+================================================ */
+
+:root {
+    --brand-blue: #245A9C;
+    --brand-purple: #6879BD;
+    --brand-dark: #173B70;
+    --brand-violet: #8176C9;
 }
 
-.stApp {
+/* ================================================
+   FONT GLOBAL
+================================================ */
+
+html,
+body,
+[class*="css"],
+.stApp,
+button,
+input,
+textarea,
+select {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif !important;
+}
+
+/* ================================================
+   TEMA TERANG
+================================================ */
+
+html[data-theme="light"] .stApp,
+html[data-theme="light"] [data-testid="stAppViewContainer"] {
     background: linear-gradient(
         135deg,
         #eef2ff 0%,
@@ -71,14 +97,79 @@ button, input, textarea, select {
     color: #26354A;
 }
 
-section[data-testid="stSidebar"] {
+html[data-theme="light"] section[data-testid="stSidebar"] {
     background: linear-gradient(
         180deg,
         #ffffff 0%,
         #f1f4ff 100%
     );
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid #dce4f0;
 }
+
+html[data-theme="light"] .stApp,
+html[data-theme="light"] .stApp p,
+html[data-theme="light"] .stApp label,
+html[data-theme="light"] .stApp span,
+html[data-theme="light"] .stApp li {
+    color: #26354A;
+}
+
+html[data-theme="light"] h1,
+html[data-theme="light"] h2,
+html[data-theme="light"] h3,
+html[data-theme="light"] h4 {
+    color: #173B70;
+}
+
+/* ================================================
+   TEMA GELAP
+================================================ */
+
+html[data-theme="dark"] .stApp,
+html[data-theme="dark"] [data-testid="stAppViewContainer"] {
+    background: linear-gradient(
+        135deg,
+        #101827 0%,
+        #17182b 50%,
+        #142235 100%
+    );
+    color: #F1F5F9;
+}
+
+html[data-theme="dark"] section[data-testid="stSidebar"] {
+    background: linear-gradient(
+        180deg,
+        #172033 0%,
+        #1b2037 100%
+    );
+    border-right: 1px solid #34415b;
+}
+
+html[data-theme="dark"] .stApp,
+html[data-theme="dark"] .stApp p,
+html[data-theme="dark"] .stApp label,
+html[data-theme="dark"] .stApp span,
+html[data-theme="dark"] .stApp li,
+html[data-theme="dark"] .stApp small {
+    color: #E2E8F0;
+}
+
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] h4 {
+    color: #F1F5F9;
+}
+
+html[data-theme="dark"] .stMarkdown,
+html[data-theme="dark"] .stMarkdown p,
+html[data-theme="dark"] .stCaption {
+    color: #CBD5E1;
+}
+
+/* ================================================
+   SIDEBAR
+================================================ */
 
 section[data-testid="stSidebar"] * {
     font-family: 'Inter', sans-serif !important;
@@ -95,6 +186,22 @@ section[data-testid="stSidebar"] h3 {
     font-weight: 700 !important;
 }
 
+html[data-theme="dark"] section[data-testid="stSidebar"] p,
+html[data-theme="dark"] section[data-testid="stSidebar"] label,
+html[data-theme="dark"] section[data-testid="stSidebar"] span {
+    color: #E2E8F0 !important;
+}
+
+html[data-theme="light"] section[data-testid="stSidebar"] p,
+html[data-theme="light"] section[data-testid="stSidebar"] label,
+html[data-theme="light"] section[data-testid="stSidebar"] span {
+    color: #334155 !important;
+}
+
+/* ================================================
+   HERO
+================================================ */
+
 .hero {
     background: linear-gradient(
         120deg,
@@ -104,9 +211,9 @@ section[data-testid="stSidebar"] h3 {
     );
     padding: 35px;
     border-radius: 18px;
-    color: white;
+    color: white !important;
     margin-bottom: 25px;
-    box-shadow: 0 8px 24px rgba(42, 66, 125, 0.15);
+    box-shadow: 0 8px 24px rgba(42, 66, 125, 0.18);
 }
 
 .hero h1 {
@@ -118,10 +225,14 @@ section[data-testid="stSidebar"] h3 {
 }
 
 .hero p {
-    color: #EAF2FF !important;
+    color: #F1F5FF !important;
     font-size: 14px !important;
     font-weight: 500 !important;
 }
+
+/* ================================================
+   JUDUL BAGIAN
+================================================ */
 
 .section-title {
     color: #173B70;
@@ -132,15 +243,26 @@ section[data-testid="stSidebar"] h3 {
     margin-bottom: 15px;
 }
 
-h1, h2, h3, h4 {
+html[data-theme="dark"] .section-title {
+    color: #C7D2FE;
+}
+
+h1,
+h2,
+h3,
+h4 {
     font-family: 'Inter', sans-serif !important;
     font-weight: 800 !important;
     letter-spacing: -0.6px;
 }
 
+/* ================================================
+   TOMBOL
+================================================ */
+
 .stButton > button {
     background: linear-gradient(120deg, #245A9C, #6879BD);
-    color: white !important;
+    color: #FFFFFF !important;
     border-radius: 10px;
     border: none;
     font-size: 14px !important;
@@ -151,33 +273,151 @@ h1, h2, h3, h4 {
 
 .stButton > button:hover {
     background: linear-gradient(120deg, #173B70, #514F9E);
-    color: white !important;
+    color: #FFFFFF !important;
     transform: translateY(-1px);
 }
 
+/* ================================================
+   INPUT USERNAME, PASSWORD, SEARCH, DAN TEXTAREA
+================================================ */
+
 .stTextInput input,
 .stNumberInput input,
-.stTextArea textarea {
+.stTextArea textarea,
+[data-baseweb="input"] input,
+[data-baseweb="textarea"] textarea {
     font-family: 'Inter', sans-serif !important;
     font-size: 14px !important;
     border-radius: 9px;
-    color: #26354A !important;
-    background-color: #ffffff !important;
+    font-weight: 500 !important;
 }
 
-.stTextInput input::placeholder {
-    color: #64748b !important;
+/* Tema terang */
+
+html[data-theme="light"] .stTextInput input,
+html[data-theme="light"] .stNumberInput input,
+html[data-theme="light"] .stTextArea textarea,
+html[data-theme="light"] [data-baseweb="input"] input,
+html[data-theme="light"] [data-baseweb="textarea"] textarea {
+    color: #172033 !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    caret-color: #245A9C !important;
+}
+
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+    color: #64748B !important;
     opacity: 1 !important;
 }
 
+/* Tema gelap */
+
+html[data-theme="dark"] .stTextInput input,
+html[data-theme="dark"] .stNumberInput input,
+html[data-theme="dark"] .stTextArea textarea,
+html[data-theme="dark"] [data-baseweb="input"] input,
+html[data-theme="dark"] [data-baseweb="textarea"] textarea {
+    color: #F8FAFC !important;
+    background-color: #202B40 !important;
+    border: 1px solid #52627D !important;
+    caret-color: #C4B5FD !important;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+    color: #B6C2D5 !important;
+    opacity: 1 !important;
+}
+
+/* Autofill browser */
+
+html[data-theme="dark"] input:-webkit-autofill,
+html[data-theme="dark"] input:-webkit-autofill:hover,
+html[data-theme="dark"] input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #F8FAFC !important;
+    box-shadow: 0 0 0 1000px #202B40 inset !important;
+}
+
+html[data-theme="light"] input:-webkit-autofill,
+html[data-theme="light"] input:-webkit-autofill:hover,
+html[data-theme="light"] input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #172033 !important;
+    box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+}
+
+/* ================================================
+   SELECTBOX DAN RADIO
+================================================ */
+
+html[data-theme="dark"] [data-baseweb="select"] > div,
+html[data-theme="dark"] [data-baseweb="popover"],
+html[data-theme="dark"] [data-baseweb="menu"] {
+    background-color: #202B40 !important;
+    color: #F1F5F9 !important;
+    border-color: #52627D !important;
+}
+
+html[data-theme="dark"] [data-baseweb="select"] span,
+html[data-theme="dark"] [data-baseweb="menu"] li {
+    color: #F1F5F9 !important;
+}
+
+html[data-theme="light"] [data-baseweb="select"] > div {
+    background-color: #FFFFFF !important;
+    color: #172033 !important;
+}
+
+/* ================================================
+   FORM LOGIN DAN REGISTER
+================================================ */
+
+[data-testid="stForm"] {
+    border-radius: 14px;
+    padding: 20px;
+}
+
+html[data-theme="light"] [data-testid="stForm"] {
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid #E2E8F0;
+}
+
+html[data-theme="dark"] [data-testid="stForm"] {
+    background: rgba(30, 41, 59, 0.75);
+    border: 1px solid #3C4A63;
+}
+
+html[data-theme="dark"] [data-testid="stForm"] label {
+    color: #F1F5F9 !important;
+    font-weight: 600 !important;
+}
+
+html[data-theme="light"] [data-testid="stForm"] label {
+    color: #334155 !important;
+    font-weight: 600 !important;
+}
+
+/* ================================================
+   TABEL
+================================================ */
+
 div[data-testid="stDataFrame"] {
     border-radius: 12px;
+    overflow: hidden;
 }
 
 div[data-testid="stDataFrame"] * {
     font-family: 'Inter', sans-serif !important;
     font-size: 13px !important;
 }
+
+html[data-theme="dark"] div[data-testid="stDataFrame"] {
+    border: 1px solid #3C4A63;
+}
+
+/* ================================================
+   INFO BOX
+================================================ */
 
 .info-box {
     background: rgba(255, 255, 255, 0.85);
@@ -190,11 +430,25 @@ div[data-testid="stDataFrame"] * {
 
 .info-box p {
     margin: 0;
-    color: #344563;
+    color: #344563 !important;
     font-size: 14px;
     font-weight: 500;
     line-height: 1.8;
 }
+
+html[data-theme="dark"] .info-box {
+    background: #202B40;
+    border-left-color: #A5B4FC;
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .info-box p {
+    color: #E2E8F0 !important;
+}
+
+/* ================================================
+   METRIC
+================================================ */
 
 div[data-testid="stMetricLabel"] {
     font-weight: 600 !important;
@@ -205,9 +459,21 @@ div[data-testid="stMetricValue"] {
     letter-spacing: -1px;
 }
 
+html[data-theme="dark"] div[data-testid="stMetricLabel"] {
+    color: #CBD5E1 !important;
+}
+
+html[data-theme="dark"] div[data-testid="stMetricValue"] {
+    color: #FFFFFF !important;
+}
+
+/* ================================================
+   KOMENTAR
+================================================ */
+
 .comment-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
     border-left: 4px solid #8176C9;
     padding: 15px 18px;
     border-radius: 10px;
@@ -215,22 +481,87 @@ div[data-testid="stMetricValue"] {
 }
 
 .comment-author {
-    color: #173B70;
+    color: #173B70 !important;
     font-size: 14px;
     font-weight: 800;
     margin-bottom: 5px;
 }
 
 .comment-body {
-    color: #344563;
+    color: #344563 !important;
     font-size: 14px;
     line-height: 1.7;
 }
 
 .comment-time {
-    color: #64748b;
+    color: #64748B !important;
     font-size: 11px;
     margin-top: 8px;
+}
+
+html[data-theme="dark"] .comment-card {
+    background: #202B40;
+    border: 1px solid #3C4A63;
+    border-left: 4px solid #A5B4FC;
+}
+
+html[data-theme="dark"] .comment-author {
+    color: #C7D2FE !important;
+}
+
+html[data-theme="dark"] .comment-body {
+    color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .comment-time {
+    color: #B6C2D5 !important;
+}
+
+/* ================================================
+   EXPANDER
+================================================ */
+
+html[data-theme="dark"] [data-testid="stExpander"] {
+    background: #1C293D;
+    border: 1px solid #3C4A63;
+    border-radius: 10px;
+}
+
+html[data-theme="dark"] [data-testid="stExpander"] summary,
+html[data-theme="dark"] [data-testid="stExpander"] p {
+    color: #E2E8F0 !important;
+}
+
+/* ================================================
+   CAPTION DAN TEKS BANTUAN
+================================================ */
+
+html[data-theme="dark"] [data-testid="stCaptionContainer"] {
+    color: #B6C2D5 !important;
+}
+
+html[data-theme="light"] [data-testid="stCaptionContainer"] {
+    color: #64748B !important;
+}
+
+/* ================================================
+   LINK
+================================================ */
+
+html[data-theme="dark"] a {
+    color: #A5B4FC !important;
+}
+
+html[data-theme="light"] a {
+    color: #245A9C !important;
+}
+
+/* ================================================
+   PEMISAH
+================================================ */
+
+html[data-theme="dark"] hr {
+    border-color: #3C4A63 !important;
 }
 
 </style>

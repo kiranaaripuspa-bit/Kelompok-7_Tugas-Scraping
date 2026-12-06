@@ -1,16 +1,18 @@
-"""Modul scraper WartaLens: mengambil artikel & komentar dari kanal berita dan menyimpannya ke database."""
+
+"""Modul scraper WartaLens: mengambil berita terbaru dari Detik.com."""
 
 import json
 import re
 import threading
 import time
 from datetime import datetime
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
 from database import get_all_articles, save_articles
+
 
 HEADERS = {
     "User-Agent": (
@@ -21,222 +23,316 @@ HEADERS = {
     "Referer": "https://www.detik.com/",
 }
 
+SESSION = requests.Session()
+SESSION.headers.update(HEADERS)
+
 
 def fetch_html(url: str, timeout: int = 15) -> str | None:
-    """Mengambil konten HTML dari URL."""
+    """Mengambil HTML dari halaman Detik.com."""
     try:
-        response = requests.get(url, headers=HEADERS, timeout=timeout)
+        response = SESSION.get(url, timeout=timeout)
         response.raise_for_status()
         return response.text
+
     except requests.RequestException as exc:
-        print(f"[ERROR] Gagal mengambil {url}: {exc}")
+        print(f"[ERROR] Gagal mengambil halaman: {url}")
+        print(f"[ERROR] {exc}")
         return None
 
 
 def extract_article_id(url: str) -> str | None:
-    """Mengambil ID numerik artikel dari pola /d-<id> pada URL detik.com."""
+    """Mengambil ID artikel Detik dari URL."""
     match = re.search(r"/d-(\d+)", url)
     return match.group(1) if match else None
 
 
-def fetch_comments(soup: BeautifulSoup, url: str, timeout: int = 8) -> list[dict]:
-    """Mengambil komentar dari HTML statis atau endpoint komentar detik (jika tersedia)."""
-    comments: list[dict] = []
+def extract_published_date(soup: BeautifulSoup) -> str:
+    """Mengambil tanggal publikasi artikel."""
 
-    # 1. Coba ambil dari elemen komentar di HTML jika ada
-    comment_items = soup.select(
-        ".komentar-item, .comment__item, .list-komentar li, [class*='komentar__item'], [class*='comment-item']"
-    )
-    for item in comment_items:
-        author_el = item.find(
-            class_=lambda c: c and any(k in c.lower() for k in ["nama", "author", "user", "name"])
-        )
-        body_el = item.find(
-            class_=lambda c: c and any(k in c.lower() for k in ["isi", "body", "text", "konten", "comment"])
-        )
-        time_el = item.find(
-            class_=lambda c: c and any(k in c.lower() for k in ["waktu", "time", "date", "tgl"])
-        )
-
-        text = body_el.get_text(" ", strip=True) if body_el else ""
-        if not text:
-            continue
-
-        comments.append(
-            {
-                "author": author_el.get_text(" ", strip=True) if author_el else "Anonim",
-                "comment": text,
-                "time": time_el.get_text(" ", strip=True) if time_el else "-",
-            }
-        )
-
-    if comments:
-        return comments
-
-    # 2. Coba endpoint komentar detik berdasarkan ID artikel (fallback aman)
-    article_id = extract_article_id(url)
-    if not article_id:
-        return []
-
-    candidate_endpoints = [
-        f"https://comment.detik.com/v1/comments?id={article_id}&limit=20&page=1",
-        f"https://komentar.detik.com/api/comments?article_id={article_id}&limit=20",
+    metadata_selectors = [
+        ("meta", {"property": "article:published_time"}),
+        ("meta", {"name": "publishdate"}),
+        ("meta", {"name": "pubdate"}),
     ]
 
-    for api_url in candidate_endpoints:
-        try:
-            resp = requests.get(api_url, headers=HEADERS, timeout=timeout)
-            if resp.status_code != 200:
-                continue
+    for tag, attrs in metadata_selectors:
+        element = soup.find(tag, attrs=attrs)
 
-            payload = resp.json()
-            raw_list = (
-                payload.get("data")
-                or payload.get("comments")
-                or payload.get("result")
-                or (payload if isinstance(payload, list) else [])
+        if element and element.get("content"):
+            return element["content"].strip()
+
+    time_element = soup.find("time", datetime=True)
+
+    if time_element:
+        return time_element.get("datetime", "").strip()
+
+    date_element = soup.find(
+        class_=lambda c: c and (
+            "date" in str(c).lower()
+            or "time" in str(c).lower()
+        )
+    )
+
+    if date_element:
+        return date_element.get_text(" ", strip=True)
+
+    return "-"
+
+
+def fetch_comments(
+    soup: BeautifulSoup,
+    url: str,
+) -> list[dict]:
+    """
+    Mengambil komentar yang tersedia pada HTML artikel.
+
+    Komentar yang tidak tersedia pada HTML akan menghasilkan
+    daftar kosong. Fungsi ini tidak mengarang komentar.
+    """
+
+    comments = []
+
+    comment_selectors = [
+        ".komentar-item",
+        ".comment__item",
+        ".list-komentar li",
+        "[class*='komentar__item']",
+        "[class*='comment-item']",
+    ]
+
+    comment_items = soup.select(", ".join(comment_selectors))
+
+    for item in comment_items:
+        author_el = item.find(
+            class_=lambda c: c and any(
+                word in str(c).lower()
+                for word in ["nama", "author", "user", "name"]
             )
-            if isinstance(raw_list, dict):
-                raw_list = raw_list.get("comments") or raw_list.get("items") or []
+        )
 
-            if not isinstance(raw_list, list) or not raw_list:
-                continue
+        body_el = item.find(
+            class_=lambda c: c and any(
+                word in str(c).lower()
+                for word in ["isi", "body", "text", "konten", "comment"]
+            )
+        )
 
-            for entry in raw_list:
-                if not isinstance(entry, dict):
-                    continue
-                body = (
-                    entry.get("comment")
-                    or entry.get("content")
-                    or entry.get("body")
-                    or entry.get("text")
-                    or ""
-                ).strip()
-                if not body:
-                    continue
-                author = (
-                    entry.get("name")
-                    or entry.get("author")
-                    or entry.get("username")
-                    or "Anonim"
-                )
-                created = (
-                    entry.get("created_at")
-                    or entry.get("date")
-                    or entry.get("time")
-                    or "-"
-                )
-                comments.append(
-                    {
-                        "author": str(author).strip(),
-                        "comment": body,
-                        "time": str(created).strip(),
-                    }
-                )
+        time_el = item.find(
+            class_=lambda c: c and any(
+                word in str(c).lower()
+                for word in ["waktu", "time", "date", "tgl"]
+            )
+        )
 
-            if comments:
-                return comments
-        except Exception:
-            # Komentar sering dimuat dinamis/terproteksi; jangan gagalkan scraping artikel
-            continue
+        body = (
+            body_el.get_text(" ", strip=True)
+            if body_el else ""
+        )
+
+        if body:
+            comments.append({
+                "author": (
+                    author_el.get_text(" ", strip=True)
+                    if author_el else "Anonim"
+                ),
+                "comment": body,
+                "time": (
+                    time_el.get_text(" ", strip=True)
+                    if time_el else "-"
+                ),
+            })
+
+    if comments:
+        print(f"[COMMENTS] {len(comments)} komentar ditemukan.")
+    else:
+        print(f"[COMMENTS] Belum ada komentar pada HTML: {url}")
 
     return comments
 
 
-def collect_article_links(index_url: str, limit: int = 3) -> list[str]:
-    """Mengumpulkan daftar tautan artikel unik dari halaman indeks kanal."""
+def collect_article_links(
+    index_url: str,
+    limit: int = 20,
+) -> list[str]:
+    """Mengambil tautan berita terbaru dari halaman indeks."""
+
     html = fetch_html(index_url)
+
     if not html:
         return []
 
     soup = BeautifulSoup(html, "html.parser")
-    links: list[str] = []
-    seen: set[str] = set()
 
-    for a_tag in soup.find_all("a", href=True):
-        href = urljoin(index_url, a_tag["href"].split("?")[0])
-        if "detik.com" in href and "/d-" in href and href not in seen:
-            seen.add(href)
-            links.append(href)
-            if len(links) >= limit:
-                break
+    links = []
+    seen = set()
+
+    # Mengutamakan elemen artikel.
+    article_elements = soup.select(
+        "#indeks-container article, "
+        ".list-kontent article, "
+        "article"
+    )
+
+    for article in article_elements:
+        for a_tag in article.find_all("a", href=True):
+            href = urljoin(index_url, a_tag["href"].split("?")[0])
+            parsed = urlparse(href)
+
+            if (
+                "detik.com" in parsed.netloc
+                and "/d-" in parsed.path
+                and href not in seen
+            ):
+                seen.add(href)
+                links.append(href)
+
+                if len(links) >= limit:
+                    break
+
+        if len(links) >= limit:
+            break
+
+    # Fallback jika struktur HTML tidak memakai elemen article.
+    if not links:
+        print("[INFO] Mencoba mengambil tautan dari seluruh halaman.")
+
+        for a_tag in soup.find_all("a", href=True):
+            href = urljoin(index_url, a_tag["href"].split("?")[0])
+            parsed = urlparse(href)
+
+            if (
+                "detik.com" in parsed.netloc
+                and "/d-" in parsed.path
+                and href not in seen
+            ):
+                seen.add(href)
+                links.append(href)
+
+                if len(links) >= limit:
+                    break
+
+    print(f"[INDEX] {len(links)} tautan berita ditemukan.")
 
     return links
 
 
 def parse_article(url: str) -> dict | None:
-    """Mengekstrak judul, tanggal publikasi, isi artikel, dan komentar dari halaman berita."""
+    """Mengambil detail satu artikel berita."""
+
     html = fetch_html(url)
+
     if not html:
         return None
 
     soup = BeautifulSoup(html, "html.parser")
 
+    # Mengambil judul.
     title_el = soup.find("h1")
-    title = title_el.get_text(strip=True) if title_el else "Judul tidak ditemukan"
 
-    date_el = soup.find(
-        class_=lambda c: c and ("date" in c.lower() or "time" in c.lower())
+    title = (
+        title_el.get_text(" ", strip=True)
+        if title_el else "Judul tidak ditemukan"
     )
-    published_at = date_el.get_text(strip=True) if date_el else "-"
 
+    # Mengambil ID artikel.
+    article_id = extract_article_id(url)
+
+    # Mengambil tanggal publikasi.
+    published_at = extract_published_date(soup)
+
+    # Mengambil isi berita.
     body_container = soup.find(
         "div",
-        class_=lambda c: c
-        and ("detail__body-text" in c.lower() or "itp_bodycontent" in c.lower()),
+        class_=lambda c: c and (
+            "detail__body-text" in str(c).lower()
+            or "itp_bodycontent" in str(c).lower()
+        )
     )
+
     if body_container:
         paragraphs = [
             p.get_text(" ", strip=True)
             for p in body_container.find_all("p")
             if p.get_text(strip=True)
         ]
+
         content = "\n".join(paragraphs) if paragraphs else "-"
     else:
         content = "-"
 
+    # Mengambil komentar yang tersedia.
     comments = fetch_comments(soup, url)
+
+    print(f"[ARTICLE] {title}")
+    print(f"[ID] {article_id}")
+    print(f"[DATE] {published_at}")
+    print(f"[COMMENTS] {len(comments)} komentar")
 
     return {
         "url": url,
         "title": title,
         "published_at": published_at,
         "content": content,
-        "comments_json": json.dumps(comments, ensure_ascii=False),
-        "scraped_at": datetime.now().isoformat(timespec="seconds"),
+        "comments_json": json.dumps(
+            comments,
+            ensure_ascii=False
+        ),
+        "scraped_at": datetime.now().isoformat(
+            timespec="seconds"
+        ),
     }
 
 
 def run_scraper(
-    index_url: str = "https://news.detik.com/indeks",
-    limit: int = 3,
+    index_url: str,
+    limit: int = 20,
     delay: float = 1.0,
     stop_event: threading.Event | None = None,
 ) -> dict:
-    """Menjalankan proses scraping untuk satu URL indeks dan menyimpannya ke SQLite."""
-    urls = collect_article_links(index_url, limit=limit)
-    scraped_items: list[dict] = []
+    """Menjalankan scraping berita terbaru."""
 
-    for idx, url in enumerate(urls, start=1):
-        if stop_event is not None and stop_event.is_set():
-            print("[INFO] Scraping dihentikan oleh pengguna.")
+    print("\n====================================")
+    print("       WARTALENS NEWS SCRAPER")
+    print("====================================")
+    print(f"[INFO] Sumber: {index_url}")
+    print(f"[INFO] Target artikel: {limit}")
+
+    urls = collect_article_links(
+        index_url=index_url,
+        limit=limit,
+    )
+
+    scraped_items = []
+    seen_urls = set()
+
+    for url in urls:
+        if stop_event and stop_event.is_set():
+            print("[INFO] Scraping dihentikan.")
             break
 
-        print(f"[{idx}/{len(urls)}] Mengambil: {url}")
+        if url in seen_urls:
+            continue
+
+        seen_urls.add(url)
+
         data = parse_article(url)
+
         if data:
             scraped_items.append(data)
 
-        if delay > 0 and idx < len(urls):
-            if stop_event is not None:
+        if delay > 0:
+            if stop_event:
                 stop_event.wait(timeout=delay)
             else:
                 time.sleep(delay)
 
+    # Menyimpan artikel ke database.
     inserted, skipped = save_articles(scraped_items)
+
+    # Menghitung seluruh artikel yang tersimpan.
     all_rows = get_all_articles()
 
-    return {
+    summary = {
         "ditemukan": len(urls),
         "berhasil_diambil": len(scraped_items),
         "baru_tersimpan": inserted,
@@ -244,12 +340,18 @@ def run_scraper(
         "total_di_db": len(all_rows),
     }
 
+    print("\n=== RINGKASAN WARTALENS ===")
+
+    for key, value in summary.items():
+        print(f"{key}: {value}")
+
+    return summary
+
 
 if __name__ == "__main__":
-    summary = run_scraper(limit=3)
-    print("\n=== RINGKASAN PENYIMPANAN WARTALENS ===")
-    print("URL ditemukan     :", summary["ditemukan"])
-    print("Berhasil diambil  :", summary["berhasil_diambil"])
-    print("Baru tersimpan    :", summary["baru_tersimpan"])
-    print("Duplikat dilewati :", summary["duplikat_dilewati"])
-    print("Total data di DB  :", summary["total_di_db"])
+
+    summary = run_scraper(
+        index_url="https://news.detik.com/indeks",
+        limit=20,
+        delay=1.0,
+    )
