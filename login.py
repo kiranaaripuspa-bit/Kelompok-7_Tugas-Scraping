@@ -28,8 +28,8 @@ def init_auth_db() -> None:
             """
         )
         default_users = [
-            ("kelompok7", _hash_password("detik123")),
-            ("dosen", _hash_password("nilai95")),
+            ("editor", _hash_password("wartalens123")),
+            ("admin", _hash_password("admin123")),
         ]
         conn.executemany(
             "INSERT OR IGNORE INTO users (username, password_hash) VALUES (?, ?)",
@@ -51,7 +51,7 @@ def register_user(username: str, password: str) -> tuple[bool, str]:
             (clean_user,),
         ).fetchone()
         if existing:
-            return False, "Username sudah terdaftar. Gunakan username lain."
+            return False, "Username tersebut sudah digunakan. Silakan pilih username lain."
 
         conn.execute(
             "INSERT INTO users (username, password_hash) VALUES (?, ?)",
@@ -59,7 +59,7 @@ def register_user(username: str, password: str) -> tuple[bool, str]:
         )
         conn.commit()
 
-    return True, "Akun berhasil dibuat! Silakan login di tab Login."
+    return True, "Pendaftaran akun berhasil. Silakan masuk menggunakan akun Anda."
 
 
 def verify_login(username: str, password: str) -> bool:
