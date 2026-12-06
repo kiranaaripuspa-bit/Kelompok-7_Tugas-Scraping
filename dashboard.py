@@ -1,4 +1,6 @@
 
+import re
+import threading
 import pandas as pd
 import streamlit as st
 from urllib.parse import urlparse
@@ -9,7 +11,7 @@ from database import get_all_articles
 
 
 # ==================================================
-# 1. KONFIGURASI HALAMAN
+# 1. KONFIGURASI
 # ==================================================
 
 st.set_page_config(
@@ -23,67 +25,214 @@ init_auth_db()
 
 
 # ==================================================
-# 2. CSS / TAMPILAN
+# 2. URL INDEKS KANAL
+# ==================================================
+
+CHANNEL_URLS = {
+    "detikNews": "https://news.detik.com/indeks",
+    "detikFinance": "https://finance.detik.com/indeks",
+    "detikHot": "https://hot.detik.com/indeks",
+    "detikInet": "https://inet.detik.com/indeks",
+    "detikSport": "https://sport.detik.com/indeks",
+    "detikOto": "https://oto.detik.com/indeks",
+    "detikTravel": "https://travel.detik.com/indeks",
+    "detikFood": "https://food.detik.com/indeks",
+    "detikHealth": "https://health.detik.com/indeks",
+    "detikEdu": "https://www.detik.com/edu/indeks",
+    "detikProperti": "https://www.detik.com/properti/indeks",
+}
+
+
+# ==================================================
+# 3. CSS / FONT / TAMPILAN
 # ==================================================
 
 CUSTOM_CSS = """
 <style>
-    .stApp {
-        background-color: #F5F7FB;
-        color: #26354A;
-    }
 
-    .hero {
-        background: linear-gradient(120deg, #173B70, #3978C9);
-        padding: 35px;
-        border-radius: 18px;
-        color: white;
-        margin-bottom: 25px;
-    }
+/* FONT MODERN */
+@import url(
+    'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap'
+);
 
-    .hero h1 {
-        color: white !important;
-        font-size: 38px;
-        margin-bottom: 5px;
-    }
+html,
+body,
+[class*="css"],
+.stApp,
+button,
+input,
+textarea,
+select {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont,
+                 'SF Pro Display', 'Segoe UI', sans-serif !important;
+}
 
-    .hero p {
-        color: #EAF2FF;
-        font-size: 15px;
-    }
+/* BACKGROUND */
+.stApp {
+    background: linear-gradient(
+        135deg,
+        #eef2ff 0%,
+        #f5f3ff 45%,
+        #eaf4ff 100%
+    );
+    color: #26354A;
+}
 
-    .section-title {
-        color: #173B70;
-        font-size: 23px;
-        font-weight: 700;
-        margin-top: 25px;
-        margin-bottom: 15px;
-    }
+/* SIDEBAR */
+section[data-testid="stSidebar"] {
+    background: linear-gradient(
+        180deg,
+        #ffffff 0%,
+        #f1f4ff 100%
+    );
+    border-right: 1px solid #e2e8f0;
+}
 
-    div[data-testid="stMetric"] {
-        background: white;
-        padding: 20px;
-        border-radius: 14px;
-        border: 1px solid #E1E8F0;
-    }
+/* SIDEBAR FONT */
+section[data-testid="stSidebar"] * {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont,
+                 'SF Pro Display', 'Segoe UI', sans-serif !important;
+}
 
-    .stButton > button {
-        background-color: #245A9C;
-        color: white;
-        border-radius: 9px;
-        border: none;
-        font-weight: 600;
-        min-height: 42px;
-    }
+section[data-testid="stSidebar"] h1 {
+    font-size: 23px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.8px;
+}
 
-    .stButton > button:hover {
-        background-color: #173B70;
-        color: white;
-    }
+section[data-testid="stSidebar"] h2,
+section[data-testid="stSidebar"] h3 {
+    font-weight: 700 !important;
+}
 
-    div[data-testid="stDataFrame"] {
-        border-radius: 12px;
-    }
+/* HERO */
+.hero {
+    background: linear-gradient(
+        120deg,
+        #173B70 0%,
+        #426DB5 55%,
+        #8176C9 100%
+    );
+    padding: 35px;
+    border-radius: 18px;
+    color: white;
+    margin-bottom: 25px;
+    box-shadow: 0 8px 24px rgba(42, 66, 125, 0.15);
+}
+
+.hero h1 {
+    color: white !important;
+    font-size: 38px !important;
+    font-weight: 800 !important;
+    letter-spacing: -1.5px;
+    margin-bottom: 8px;
+}
+
+.hero p {
+    color: #EAF2FF !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.1px;
+}
+
+/* SECTION TITLE */
+.section-title {
+    color: #173B70;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.7px;
+    margin-top: 25px;
+    margin-bottom: 15px;
+}
+
+/* GENERAL HEADINGS */
+h1, h2, h3, h4 {
+    font-family: 'Inter', sans-serif !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.6px;
+}
+
+/* BODY TEXT */
+p, label, span, div {
+    font-family: 'Inter', sans-serif;
+}
+
+/* BUTTON */
+.stButton > button {
+    background: linear-gradient(
+        120deg,
+        #245A9C,
+        #6879BD
+    );
+    color: white;
+    border-radius: 10px;
+    border: none;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    min-height: 43px;
+    transition: all 0.2s ease;
+}
+
+.stButton > button:hover {
+    background: linear-gradient(
+        120deg,
+        #173B70,
+        #514F9E
+    );
+    color: white;
+    transform: translateY(-1px);
+}
+
+/* INPUT */
+.stTextInput input,
+.stNumberInput input,
+.stSelectbox div,
+.stTextArea textarea {
+    font-family: 'Inter', sans-serif !important;
+    font-size: 14px !important;
+    border-radius: 9px;
+}
+
+/* TABLE */
+div[data-testid="stDataFrame"] {
+    border-radius: 12px;
+}
+
+/* TABLE FONT */
+div[data-testid="stDataFrame"] * {
+    font-family: 'Inter', sans-serif !important;
+    font-size: 13px !important;
+}
+
+/* INFORMATION BOX */
+.info-box {
+    background: rgba(255, 255, 255, 0.85);
+    border-left: 5px solid #6879BD;
+    padding: 18px 22px;
+    border-radius: 12px;
+    margin: 15px 0 25px 0;
+    box-shadow: 0 4px 14px rgba(50, 70, 120, 0.05);
+}
+
+.info-box p {
+    margin: 0;
+    color: #344563;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.8;
+}
+
+/* METRIC */
+div[data-testid="stMetricLabel"] {
+    font-weight: 600 !important;
+}
+
+div[data-testid="stMetricValue"] {
+    font-weight: 800 !important;
+    letter-spacing: -1px;
+}
+
 </style>
 """
 
@@ -91,7 +240,7 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 # ==================================================
-# 3. SESSION LOGIN
+# 4. SESSION STATE
 # ==================================================
 
 if "logged_in" not in st.session_state:
@@ -100,9 +249,30 @@ if "logged_in" not in st.session_state:
 if "username" not in st.session_state:
     st.session_state.username = ""
 
+if "scraping_event" not in st.session_state:
+    st.session_state.scraping_event = threading.Event()
+
+if "scraping_thread" not in st.session_state:
+    st.session_state.scraping_thread = None
+
+if "scraping_data" not in st.session_state:
+    st.session_state.scraping_data = {
+        "running": False,
+        "finished": False,
+        "stopped": False,
+        "current": "",
+        "progress": 0,
+        "total": len(CHANNEL_URLS),
+        "ditemukan": 0,
+        "baru": 0,
+        "duplikat": 0,
+        "berhasil": [],
+        "gagal": [],
+    }
+
 
 # ==================================================
-# 4. IDENTIFIKASI KANAL
+# 5. IDENTIFIKASI KANAL DAN ID ARTIKEL
 # ==================================================
 
 CHANNEL_MAP = {
@@ -128,14 +298,89 @@ def extract_kanal(url):
         if subdomain in CHANNEL_MAP:
             return CHANNEL_MAP[subdomain]
 
+        path = urlparse(str(url)).path.lower()
+
+        if "/edu/" in path:
+            return "detikEdu"
+
+        if "/properti/" in path:
+            return "detikProperti"
+
         return "detikcom"
 
     except Exception:
         return "detikcom"
 
 
+def extract_id_detik(url):
+    match = re.search(r"d-\d+", str(url))
+
+    if match:
+        return match.group(0)
+
+    return "Tidak tersedia"
+
+
 # ==================================================
-# 5. HALAMAN LOGIN
+# 6. FUNGSI SCRAPING BACKGROUND
+# ==================================================
+
+def scraping_worker(limit, stop_event, data):
+
+    data["running"] = True
+    data["finished"] = False
+    data["stopped"] = False
+
+    for i, (nama_kanal, index_url) in enumerate(
+        CHANNEL_URLS.items()
+    ):
+
+        if stop_event.is_set():
+            data["stopped"] = True
+            break
+
+        data["current"] = nama_kanal
+
+        try:
+
+            summary = run_scraper(
+                index_url=index_url,
+                limit=int(limit),
+                delay=1.0,
+            )
+
+            data["ditemukan"] += summary.get(
+                "ditemukan", 0
+            )
+
+            data["baru"] += summary.get(
+                "baru_tersimpan", 0
+            )
+
+            data["duplikat"] += summary.get(
+                "duplikat_dilewati", 0
+            )
+
+            data["berhasil"].append(nama_kanal)
+
+        except Exception as error:
+
+            data["gagal"].append(
+                f"{nama_kanal}: {error}"
+            )
+
+        data["progress"] = i + 1
+
+    if stop_event.is_set():
+        data["stopped"] = True
+
+    data["running"] = False
+    data["finished"] = True
+    data["current"] = ""
+
+
+# ==================================================
+# 7. HALAMAN LOGIN
 # ==================================================
 
 def show_login_page():
@@ -193,7 +438,9 @@ def show_login_page():
                     st.rerun()
 
                 else:
-                    st.error("Username atau password tidak sesuai.")
+                    st.error(
+                        "Username atau password tidak sesuai."
+                    )
 
         with tab_register:
 
@@ -222,9 +469,12 @@ def show_login_page():
             if register:
 
                 if new_pass != confirm_pass:
-                    st.error("Konfirmasi password tidak sama.")
+                    st.error(
+                        "Konfirmasi password tidak sama."
+                    )
 
                 else:
+
                     success, message = register_user(
                         new_user,
                         new_pass,
@@ -237,7 +487,7 @@ def show_login_page():
 
 
 # ==================================================
-# 6. HALAMAN DASHBOARD
+# 8. HALAMAN DASHBOARD
 # ==================================================
 
 def show_dashboard_page():
@@ -270,6 +520,9 @@ def show_dashboard_page():
 
         if st.button("Logout", use_container_width=True):
 
+            if st.session_state.scraping_data["running"]:
+                st.session_state.scraping_event.set()
+
             st.session_state.logged_in = False
             st.session_state.username = ""
 
@@ -279,19 +532,32 @@ def show_dashboard_page():
         st.caption("Kelompok 7")
 
 
-    # AMBIL DATA
+    # AMBIL DATA DATABASE
     articles = get_all_articles()
 
     if articles:
+
         df = pd.DataFrame(articles)
 
         if "kanal" not in df.columns:
             df["kanal"] = df["url"].apply(extract_kanal)
 
+        else:
+            df["kanal"] = df["kanal"].fillna(
+                df["url"].apply(extract_kanal)
+            )
+
+        if "url" in df.columns:
+            df["id_artikel"] = df["url"].apply(
+                extract_id_detik
+            )
+
     else:
+
         df = pd.DataFrame(
             columns=[
                 "id",
+                "id_artikel",
                 "kanal",
                 "title",
                 "published_at",
@@ -303,7 +569,7 @@ def show_dashboard_page():
 
 
     # ==================================================
-    # HALAMAN DASHBOARD UTAMA
+    # 9. DASHBOARD UTAMA
     # ==================================================
 
     if page == "Dashboard Utama":
@@ -312,163 +578,221 @@ def show_dashboard_page():
             """
             <div class="hero">
                 <h1>📰 DetikScrape</h1>
-                <p>Dashboard Pengumpulan dan Pemantauan Data Berita Detik.com</p>
+                <p>
+                    Dashboard Pengumpulan dan Pemantauan
+                    Data Berita Detik.com
+                </p>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
         st.markdown(
-            '<div class="section-title">Ringkasan Data</div>',
-            unsafe_allow_html=True,
-        )
-
-        total_berita = len(df)
-
-        total_kanal = (
-            df["kanal"].nunique()
-            if not df.empty else 0
-        )
-
-        if not df.empty and "scraped_at" in df.columns:
-            update_terakhir = str(df["scraped_at"].max())
-        else:
-            update_terakhir = "-"
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric(
-            "Total Berita",
-            f"{total_berita:,}",
-        )
-
-        col2.metric(
-            "Total Kanal",
-            total_kanal,
-        )
-
-        col3.metric(
-            "Update Terakhir",
-            update_terakhir,
-        )
-
-
-        # STATISTIK KANAL
-        st.markdown(
-            '<div class="section-title">Statistik Berita per Kanal</div>',
-            unsafe_allow_html=True,
-        )
-
-        if not df.empty:
-
-            statistik = (
-                df.groupby("kanal")
-                .size()
-                .reset_index(name="Jumlah Berita")
-                .sort_values(
-                    "Jumlah Berita",
-                    ascending=False,
-                )
-            )
-
-            col_chart, col_table = st.columns([2, 1])
-
-            with col_chart:
-                st.bar_chart(
-                    statistik.set_index("kanal")
-                )
-
-            with col_table:
-                st.dataframe(
-                    statistik,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-        else:
-            st.info(
-                "Belum ada data berita. "
-                "Gunakan tombol update untuk mulai mengumpulkan berita."
-            )
-
-
-        # UPDATE BERITA
-        st.markdown("---")
-
-        st.markdown(
-            '<div class="section-title">Update Data Berita</div>',
+            '<div class="section-title">Selamat Datang!</div>',
             unsafe_allow_html=True,
         )
 
         st.write(
-            "Tekan tombol berikut untuk menjalankan scraping "
-            "dan menambahkan berita terbaru ke database."
+            "DetikScrape merupakan sistem pengumpulan "
+            "dan pengelolaan data berita dari Detik.com."
         )
 
-        with st.form("update_form"):
+        st.markdown(
+            """
+            <div class="info-box">
+                <p>
+                    <b>📌 Informasi Navigasi</b><br><br>
+                    Untuk melihat seluruh berita yang telah dikumpulkan,
+                    silakan buka menu <b>Data Berita</b> pada navigasi
+                    di sebelah kiri. Kamu dapat mencari judul berita,
+                    melihat detail, dan mengunduh data dalam format CSV.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-            col1, col2 = st.columns([3, 1])
+        st.markdown("---")
 
-            with col1:
+        st.markdown(
+            '<div class="section-title">Pengumpulan Berita</div>',
+            unsafe_allow_html=True,
+        )
 
-                index_url = st.text_input(
-                    "URL Indeks Berita",
-                    value="https://news.detik.com/indeks",
-                )
-
-            with col2:
-
-                limit = st.number_input(
-                    "Jumlah Berita",
-                    min_value=1,
-                    max_value=100,
-                    value=10,
-                    step=1,
-                )
-
-            update_button = st.form_submit_button(
-                "🔄 Update Berita Sekarang",
-                use_container_width=True,
-            )
-
-        if update_button:
-
-            with st.spinner(
-                "Sedang mengambil dan menyimpan berita..."
-            ):
-
-                try:
-
-                    summary = run_scraper(
-                        index_url=index_url.strip(),
-                        limit=int(limit),
-                        delay=1.0,
-                    )
-
-                    st.success(
-                        f"Update selesai! "
-                        f"Ditemukan: {summary['ditemukan']} berita | "
-                        f"Berita baru: {summary['baru_tersimpan']} | "
-                        f"Duplikat dilewati: {summary['duplikat_dilewati']}"
-                    )
-
-                    st.rerun()
-
-                except Exception as error:
-                    st.error(
-                        f"Terjadi kesalahan saat scraping: {error}"
-                    )
-
+        st.write(
+            "Gunakan tombol berikut untuk menjalankan "
+            "proses scraping berita terbaru."
+        )
 
         st.caption(
-            "Catatan: tombol ini menjalankan scraper yang sudah tersedia "
-            "di scraping.py. Cakupan periode satu tahun dan seluruh kanal "
-            "perlu didukung oleh modul scraper."
+            "Catatan: Proses ini menjalankan pengumpulan berita "
+            "dari seluruh kanal secara otomatis. Tekan Stop Scraping "
+            "jika ingin menghentikan proses."
         )
+
+        limit = st.number_input(
+            "Jumlah Berita per Kanal",
+            min_value=1,
+            max_value=100,
+            value=10,
+            step=1,
+            disabled=st.session_state.scraping_data["running"],
+        )
+
+        col_start, col_stop = st.columns(2)
+
+        with col_start:
+
+            start_button = st.button(
+                "🔄 Mulai Scraping",
+                use_container_width=True,
+                disabled=st.session_state.scraping_data["running"],
+            )
+
+        with col_stop:
+
+            stop_button = st.button(
+                "⛔ Stop Scraping",
+                use_container_width=True,
+                disabled=not st.session_state.scraping_data["running"],
+            )
+
+        if start_button:
+
+            data = {
+                "running": True,
+                "finished": False,
+                "stopped": False,
+                "current": "",
+                "progress": 0,
+                "total": len(CHANNEL_URLS),
+                "ditemukan": 0,
+                "baru": 0,
+                "duplikat": 0,
+                "berhasil": [],
+                "gagal": [],
+            }
+
+            stop_event = threading.Event()
+
+            st.session_state.scraping_data = data
+            st.session_state.scraping_event = stop_event
+
+            worker = threading.Thread(
+                target=scraping_worker,
+                args=(int(limit), stop_event, data),
+                daemon=True,
+            )
+
+            st.session_state.scraping_thread = worker
+
+            worker.start()
+
+            st.rerun()
+
+        if stop_button:
+
+            st.session_state.scraping_event.set()
+
+            st.warning(
+                "Permintaan Stop dikirim. Proses akan berhenti "
+                "setelah kanal yang sedang dijalankan selesai."
+            )
+
+        # PROGRES SCRAPING
+        @st.fragment(run_every="1s")
+        def show_scraping_progress():
+
+            data = st.session_state.scraping_data
+
+            if data["running"]:
+
+                st.markdown("---")
+                st.subheader("Proses Scraping Berlangsung")
+
+                st.write(
+                    f"Sedang mengambil berita dari: "
+                    f"**{data['current']}**"
+                )
+
+                progress_value = (
+                    data["progress"] / data["total"]
+                    if data["total"] else 0
+                )
+
+                st.progress(progress_value)
+
+                st.write(
+                    f"{data['progress']} dari "
+                    f"{data['total']} kanal telah diproses."
+                )
+
+                st.info(
+                    "Proses berjalan di background. "
+                    "Kamu dapat menekan tombol Stop Scraping."
+                )
+
+            elif data["finished"]:
+
+                st.markdown("---")
+                st.subheader("Hasil Pengumpulan Berita")
+
+                col1, col2, col3 = st.columns(3)
+
+                col1.metric(
+                    "Berita Ditemukan",
+                    data["ditemukan"],
+                )
+
+                col2.metric(
+                    "Berita Baru Tersimpan",
+                    data["baru"],
+                )
+
+                col3.metric(
+                    "Duplikat Dilewati",
+                    data["duplikat"],
+                )
+
+                if data["stopped"]:
+
+                    st.warning(
+                        "Scraping telah dihentikan. "
+                        "Data yang sudah tersimpan tetap ada."
+                    )
+
+                elif data["gagal"]:
+
+                    st.warning(
+                        "Scraping selesai, tetapi ada kanal "
+                        "yang gagal diproses."
+                    )
+
+                else:
+
+                    st.success(
+                        "Scraping seluruh kanal berhasil diselesaikan!"
+                    )
+
+                if data["gagal"]:
+
+                    with st.expander("Lihat kanal yang gagal"):
+
+                        for pesan in data["gagal"]:
+                            st.write(f"- {pesan}")
+
+                if data["berhasil"]:
+
+                    st.caption(
+                        f"Kanal berhasil diproses: "
+                        f"{len(data['berhasil'])}"
+                    )
+
+        show_scraping_progress()
 
 
     # ==================================================
-    # HALAMAN DATA BERITA
+    # 10. HALAMAN DATA BERITA
     # ==================================================
 
     elif page == "Data Berita":
@@ -477,7 +801,10 @@ def show_dashboard_page():
             """
             <div class="hero">
                 <h1>Data Berita</h1>
-                <p>Daftar berita yang berhasil dikumpulkan dari Detik.com</p>
+                <p>
+                    Daftar berita yang berhasil dikumpulkan
+                    dari berbagai kanal Detik.com
+                </p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -496,36 +823,12 @@ def show_dashboard_page():
                 unsafe_allow_html=True,
             )
 
-            col1, col2 = st.columns([2, 1])
-
-            with col1:
-
-                keyword = st.text_input(
-                    "Cari Judul Berita",
-                    placeholder="Masukkan kata kunci...",
-                )
-
-            with col2:
-
-                kanal_options = [
-                    "Semua Kanal"
-                ] + sorted(
-                    df["kanal"].dropna().unique().tolist()
-                )
-
-                selected_kanal = st.selectbox(
-                    "Pilih Kanal",
-                    kanal_options,
-                )
-
+            keyword = st.text_input(
+                "Cari Judul Berita",
+                placeholder="Masukkan kata kunci...",
+            )
 
             filtered_df = df.copy()
-
-            if selected_kanal != "Semua Kanal":
-
-                filtered_df = filtered_df[
-                    filtered_df["kanal"] == selected_kanal
-                ]
 
             if keyword.strip():
 
@@ -539,13 +842,12 @@ def show_dashboard_page():
                     )
                 ]
 
-
             st.write(
                 f"Menampilkan **{len(filtered_df)} berita**"
             )
 
             columns_to_show = [
-                "id",
+                "id_artikel",
                 "kanal",
                 "title",
                 "published_at",
@@ -558,17 +860,46 @@ def show_dashboard_page():
                 if col in filtered_df.columns
             ]
 
+            display_df = filtered_df[
+                available_columns
+            ].copy()
+
+            column_config = {
+                "id_artikel": st.column_config.TextColumn(
+                    "ID Artikel Detik"
+                ),
+
+                "kanal": st.column_config.TextColumn(
+                    "Kanal"
+                ),
+
+                "title": st.column_config.TextColumn(
+                    "Judul Berita",
+                    width="large",
+                ),
+
+                "published_at": st.column_config.TextColumn(
+                    "Waktu Publikasi"
+                ),
+
+                "scraped_at": st.column_config.TextColumn(
+                    "Waktu Scraping"
+                ),
+
+                "url": st.column_config.LinkColumn(
+                    "URL Berita",
+                    display_text="Buka Artikel ↗",
+                ),
+            }
+
             st.dataframe(
-                filtered_df[available_columns],
+                display_df,
                 use_container_width=True,
                 hide_index=True,
+                column_config=column_config,
             )
 
-
-            # DOWNLOAD CSV
-            csv_data = filtered_df[
-                available_columns
-            ].to_csv(
+            csv_data = display_df.to_csv(
                 index=False
             ).encode("utf-8-sig")
 
@@ -579,8 +910,6 @@ def show_dashboard_page():
                 mime="text/csv",
             )
 
-
-            # DETAIL BERITA
             st.markdown(
                 '<div class="section-title">Detail Berita</div>',
                 unsafe_allow_html=True,
@@ -588,8 +917,13 @@ def show_dashboard_page():
 
             for _, row in filtered_df.iterrows():
 
+                id_tampil = row.get(
+                    "id_artikel",
+                    row.get("id", "-"),
+                )
+
                 with st.expander(
-                    f"{row['id']} | {row['title']}"
+                    f"{id_tampil} | {row['title']}"
                 ):
 
                     st.write(
@@ -597,15 +931,17 @@ def show_dashboard_page():
                     )
 
                     st.write(
-                        f"**Tanggal Publikasi:** {row['published_at']}"
+                        f"**Tanggal Publikasi:** "
+                        f"{row['published_at']}"
                     )
 
                     st.write(
-                        f"**Waktu Scraping:** {row['scraped_at']}"
+                        f"**Waktu Scraping:** "
+                        f"{row['scraped_at']}"
                     )
 
-                    st.write(
-                        f"**URL:** {row['url']}"
+                    st.markdown(
+                        f"**URL:** [Buka Artikel]({row['url']})"
                     )
 
                     if "content" in row.index:
@@ -613,7 +949,7 @@ def show_dashboard_page():
 
 
 # ==================================================
-# 7. MENJALANKAN APLIKASI
+# 11. MENJALANKAN APLIKASI
 # ==================================================
 
 if not st.session_state.logged_in:
