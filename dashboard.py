@@ -1,4 +1,3 @@
-
 import re
 import json
 import threading
@@ -67,12 +66,9 @@ CUSTOM_CSS = """
 }
 
 /* ================================================
-   FONT GLOBAL
+   FONT GLOBAL (jangan timpa ikon Material bawaan)
 ================================================ */
 
-html,
-body,
-[class*="css"],
 .stApp,
 button,
 input,
@@ -80,6 +76,12 @@ textarea,
 select {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont,
     'Segoe UI', sans-serif !important;
+}
+
+[data-testid="stIconMaterial"],
+.material-symbols-rounded,
+.material-icons {
+    font-family: 'Material Symbols Rounded', 'Material Icons' !important;
 }
 
 /* ================================================
@@ -171,8 +173,11 @@ html[data-theme="dark"] .stCaption {
    SIDEBAR
 ================================================ */
 
-section[data-testid="stSidebar"] * {
-    font-family: 'Inter', sans-serif !important;
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] a,
+section[data-testid="stSidebar"] div {
+    font-family: 'Inter', sans-serif;
 }
 
 section[data-testid="stSidebar"] h1 {
@@ -237,7 +242,7 @@ html[data-theme="light"] section[data-testid="stSidebar"] span {
 .section-title {
     color: #173B70;
     font-size: 22px;
-    font-weight: 800;
+    font-weight: 800 !important;
     letter-spacing: -0.7px;
     margin-top: 25px;
     margin-bottom: 15px;
@@ -1158,8 +1163,15 @@ def show_dashboard_page():
                 st.progress(progress_value)
 
                 st.write(
-                    f"{data['progress']} dari "
-                    f"{data['total']} kanal telah diproses."
+                    f"Progres kanal: **{data['progress']} dari "
+                    f"{data['total']} kanal** selesai diproses "
+                    f"(target: **{int(limit)} berita/kanal**)."
+                )
+
+                st.caption(
+                    "Angka di atas menunjukkan progres kanal (1–11 kanal), "
+                    "bukan jumlah berita. Setiap kanal mengambil maksimal "
+                    f"{int(limit)} berita sesuai jumlah yang kamu atur."
                 )
 
                 st.info(
